@@ -75,8 +75,7 @@ const countries = {
   VATICAN: 'Ватикан',
   SOUTH_KOREA: 'Южная Корея',
 };
-let registerMode = false,
-  toastTimer,
+let toastTimer,
   refreshTimer,
   groupRequest = 0;
 
@@ -131,7 +130,6 @@ async function api(path, options = {}) {
     data = { message: 'Не удалось прочитать ответ сервера' };
   }
   if (!response.ok) {
-    if (response.status === 401 && path !== '/login') showAuth();
     const error = new Error(data?.message || 'Не удалось выполнить операцию');
     error.fields = data?.fields || {};
     error.status = response.status;
@@ -175,16 +173,17 @@ function showError(form, error) {
     input.after(small);
   }
 }
+const pendingForms = new WeakSet();
 async function submit(form, action) {
+  if (pendingForms.has(form)) return;
+  pendingForms.add(form);
   clearErrors(form);
-  const button = $('button[type="submit"], button.primary:not([type="button"])', form);
-  if (button) button.disabled = true;
   try {
     await action();
   } catch (error) {
     showError(form, error);
   } finally {
-    if (button) button.disabled = false;
+    pendingForms.delete(form);
   }
 }
 function integer(value, name, bits = 64, positive = false) {
@@ -235,7 +234,10 @@ function referenceOptions(kind, optional = false) {
 function fillSelect(select, html, value) {
   const old = value ?? select.value;
   select.innerHTML = html;
-  if ([...select.options].some((o) => o.value === String(old))) select.value = String(old);
+  if (old && ![...select.options].some((option) => option.value === String(old))) {
+    select.add(new Option(`#${old} — объект удалён`, old));
+  }
+  if (old) select.value = String(old);
 }
 function refreshSelectors() {
   const form = $('#group-form');
@@ -259,25 +261,9 @@ async function loadReferences() {
   ['coordinates', 'locations', 'people'].forEach((kind, i) => (state.refs[kind] = results[i]));
   refreshSelectors();
 }
-function showAuth() {
-  state.stream?.close();
-  state.stream = null;
-  $$('dialog[open]').forEach((d) => d.close());
-  $('#app-view').hidden = true;
-  $('#auth-view').hidden = false;
-  $('#loading').hidden = true;
-}
 async function enterApp() {
   state.session = await api('/session');
-  if (!state.session.authenticated) {
-    showAuth();
-    return;
-  }
   state.enums = await api('/enums');
-  $('#auth-view').hidden = true;
-  $('#app-view').hidden = false;
-  $('#loading').hidden = true;
-  $('#username').textContent = state.session.username;
   $('#group-form').elements.formOfEducation.innerHTML = enumOptions(state.enums.forms, forms);
   $('#group-form').elements.semesterEnum.innerHTML = enumOptions(state.enums.semesters, semesters);
   $$('.semester-select').forEach(
@@ -285,6 +271,8 @@ async function enterApp() {
   );
   await loadReferences();
   await navigate(state.view);
+  $('#app-view').hidden = false;
+  $('#loading').hidden = true;
   connectEvents();
 }
 function connectEvents() {
@@ -316,16 +304,15 @@ async function refreshCurrent() {
   await loadReferences();
   if (state.view === 'groups') await loadGroups();
   else if (state.refs[state.view]) renderReferences();
-  if ($('#details-dialog').open && state.details) {
-    try {
-      const item = await fetchItem(state.details.kind, state.details.item.id);
-      renderDetails(state.details.kind, item);
-    } catch (e) {
-      if (e.status === 404) {
-        $('#details-dialog').close();
-        notify('Объект удалён другим пользователем');
-      } else throw e;
-    }
+  const details = state.details;
+  const dialog = $('#details-dialog');
+  if (!dialog.open || !details || !$('#details-status').hidden) return;
+  try {
+    const item = await fetchItem(details.kind, details.item.id);
+    if (dialog.open && state.details === details) renderDetails(details.kind, item);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    if (dialog.open && state.details === details) $('#details-status').hidden = false;
   }
 }
 async function navigate(view) {
@@ -621,6 +608,7 @@ function referenceInput(form) {
 }
 function renderDetails(kind, item) {
   state.details = { kind, item };
+  $('#details-status').hidden = true;
   function block(object) {
     let html = '<dl class="details-grid">',
       children = '';
@@ -655,50 +643,6 @@ function confirmAction(title, text, action, input = false) {
   $('#confirm-dialog').showModal();
 }
 
-on('#auth-toggle', 'click', () => {
-  registerMode = !registerMode;
-  $('#auth-title').textContent = registerMode ? 'Регистрация' : 'Вход';
-  $('#auth-subtitle').textContent = registerMode
-    ? 'Зарегистрируйтесь, чтобы работать с учебными группами.'
-    : 'Войдите, чтобы открыть учебные группы.';
-  $('#auth-submit').textContent = registerMode ? 'Зарегистрироваться' : 'Войти';
-  $('#auth-toggle').textContent = registerMode
-    ? 'Уже есть аккаунт? Войти'
-    : 'Нет аккаунта? Зарегистрироваться';
-  $('#auth-form').elements.password.minLength = registerMode ? 8 : 1;
-  $('#auth-form').elements.password.autocomplete = registerMode
-    ? 'new-password'
-    : 'current-password';
-  $('#auth-error').hidden = true;
-});
-on('#auth-form', 'submit', async (e) => {
-  e.preventDefault();
-  $('#auth-error').hidden = true;
-  $('#auth-submit').disabled = true;
-  try {
-    state.session = await api('/session');
-    const data = Object.fromEntries(new FormData(e.target));
-    data.username = data.username.toLowerCase();
-    if (registerMode) await api('/register', { method: 'POST', body: data });
-    await api('/login', { method: 'POST', body: new URLSearchParams(data) });
-    e.target.elements.password.value = '';
-    await enterApp();
-  } catch (error) {
-    $('#auth-error').textContent =
-      error.message +
-      (Object.values(error.fields || {}).length
-        ? ': ' + Object.values(error.fields).join('; ')
-        : '');
-    $('#auth-error').hidden = false;
-  } finally {
-    $('#auth-submit').disabled = false;
-  }
-});
-on('#logout', 'click', async () => {
-  await api('/logout', { method: 'POST' });
-  state.session = await api('/session');
-  showAuth();
-});
 on('#create', 'click', () => (state.view === 'groups' ? openGroup() : openReference(state.view)));
 on('#filter-form', 'submit', async (e) => {
   e.preventDefault();
@@ -896,8 +840,5 @@ document.addEventListener('click', async (e) => {
 });
 filterInput();
 enterApp().catch((error) => {
-  $('#loading').hidden = true;
-  showAuth();
-  $('#auth-error').textContent = 'Не удалось подключиться к серверу. ' + error.message;
-  $('#auth-error').hidden = false;
+  $('#loading').textContent = 'Не удалось подключиться к серверу. ' + error.message;
 });

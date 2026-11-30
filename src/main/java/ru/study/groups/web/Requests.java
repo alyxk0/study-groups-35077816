@@ -21,8 +21,4 @@ public final class Requests {
     public record PersonInput(Long version, @NotBlank String name, Color eyeColor, Color hairColor,
         @NotNull @Positive Long locationId, @NotNull ZonedDateTime birthday, @NotNull Country nationality) {}
     public record TransferInput(@NotNull @Positive Long sourceId, @NotNull @Positive Long targetId) {}
-    public record Registration(
-        @NotNull @Pattern(regexp = "[a-zA-Z0-9_]{3,40}", message = "Логин: 3–40 латинских букв, цифр или _") String username,
-        @NotNull @Size(min = 8, max = 72, message = "Пароль: 8–72 символа") String password) {}
 }
-

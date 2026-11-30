@@ -31,9 +31,4 @@ public class ObjectRepository {
             : "select count(p) from Person p where p.location.id = :id";
         return em.createQuery(query, Long.class).setParameter("id", id).getSingleResult();
     }
-    public UserAccount user(String username) {
-        return em.createQuery("select u from UserAccount u where u.username = :name", UserAccount.class)
-            .setParameter("name", username).getResultStream().findFirst().orElse(null);
-    }
 }
-

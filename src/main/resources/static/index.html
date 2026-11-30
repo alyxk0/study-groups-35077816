@@ -8,42 +8,9 @@
     <script defer src="/app.js"></script>
   </head>
   <body>
-    <section id="auth-view" class="auth-layout" hidden>
-      <div class="auth-panel">
-        <form id="auth-form">
-          <h1>Учебные группы</h1>
-          <h2 id="auth-title">Вход</h2>
-          <p id="auth-subtitle" class="muted">Войдите, чтобы открыть учебные группы.</p>
-          <label
-            >Логин<input
-              name="username"
-              required
-              pattern="[a-zA-Z0-9_]{3,40}"
-              autocomplete="username"
-              placeholder="Например, alex"
-              maxlength="40"
-            /><small>3–40 латинских букв, цифр или _</small></label
-          ><label
-            >Пароль<input
-              name="password"
-              type="password"
-              required
-              autocomplete="current-password"
-              placeholder="Ваш пароль"
-              maxlength="72"
-          /></label>
-          <div id="auth-error" class="error-box" role="alert" hidden></div>
-          <button class="primary full" type="submit" id="auth-submit">Войти</button
-          ><button type="button" id="auth-toggle" class="text-button full">
-            Нет аккаунта? Зарегистрироваться
-          </button>
-        </form>
-      </div>
-    </section>
     <div id="app-view" class="app-layout" hidden>
       <header class="app-header">
         <strong>Учебные группы</strong>
-        <div class="account"><span id="username"></span><button id="logout">Выйти</button></div>
       </header>
       <nav aria-label="Главное меню">
         <button data-view="groups" class="nav-item active">Группы</button
@@ -372,6 +339,7 @@
           ×
         </button>
       </div>
+      <p id="details-status" class="notice" role="status" hidden>Объект удалён. Ниже показаны последние загруженные данные.</p>
       <div id="details-content"></div>
       <div class="dialog-footer">
         <button type="button" class="secondary" data-close="details-dialog">Закрыть</button

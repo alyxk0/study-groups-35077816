@@ -86,11 +86,6 @@ p {
 .app-header > strong {
   font-size: 18px;
 }
-.account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 nav {
   display: flex;
   flex-wrap: wrap;
@@ -257,25 +252,6 @@ tbody tr:hover {
 .guide-card li {
   margin-bottom: 10px;
 }
-.auth-layout {
-  max-width: 370px;
-  margin: 65px auto;
-  padding: 0 18px;
-}
-.auth-panel h1 {
-  margin-bottom: 24px;
-}
-.auth-panel label {
-  margin-top: 16px;
-}
-.auth-panel .full {
-  display: block;
-  width: 100%;
-  margin-top: 18px;
-}
-.auth-panel .text-button {
-  margin-top: 8px;
-}
 .text-button {
   background: transparent;
   color: #245a8d;
@@ -410,14 +386,6 @@ dialog::backdrop {
   nav {
     padding: 10px;
   }
-  .account {
-    gap: 6px;
-  }
-  .account #username {
-    max-width: 115px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .live-status {
     width: 100%;
     margin: 3px 0 0;
@@ -439,8 +407,5 @@ dialog::backdrop {
   }
   .operation-card label {
     width: 100%;
-  }
-  .auth-layout {
-    margin-top: 35px;
   }
 }
